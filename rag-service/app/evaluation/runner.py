@@ -64,6 +64,9 @@ def run_evaluation() -> dict[str, Any]:
     per_case: list[dict[str, Any]] = []
 
     company_ids = {ticker: _company_id_for(ticker) for ticker in {case["ticker"] for case in cases}}
+    # Warm-up: load the embedding model and open Qdrant before timing, so one-time
+    # startup cost (~15s) is not reported as retrieval latency for the first case.
+    search_chunks("warm up", next(iter(company_ids.values())), top_k=1)
     for case in cases:
         start = time.perf_counter()
         chunks = search_chunks(case["question"], company_ids[case["ticker"]], top_k=5)
@@ -71,6 +74,14 @@ def run_evaluation() -> dict[str, Any]:
         start = time.perf_counter()
         response = generate_answer(case["question"], chunks, use_llm="gemini")
         generation_time = (time.perf_counter() - start) * 1000
+        # generate_answer silently falls back to the offline extractive answer if Gemini
+        # fails; scoring that as if it were Gemini output would make the report misleading.
+        if response.get("llm_provider") != "gemini":
+            error = (response.get("engine_details") or {}).get("gemini_error")
+            raise RuntimeError(
+                f"[{case['id']}] answer came from {response.get('llm_provider')!r}, not Gemini "
+                f"(error: {error}). Fix the Gemini key/quota and rerun."
+            )
 
         contexts = [chunk["content"] for chunk in chunks]
         samples.append({
@@ -101,6 +112,9 @@ def run_evaluation() -> dict[str, Any]:
         LLMContextPrecisionWithReference(),
         LLMContextRecall(),
         Faithfulness(llm=judge),
+        # Note: in every mode Ragas counts true positives as response claims entailed by the
+        # reference. One-line references therefore score detailed-but-correct answers near 0;
+        # write references that contain the full set of expected facts.
         FactualCorrectness(llm=judge),
     ]
     result = evaluate(dataset=dataset, metrics=metrics, llm=judge)
@@ -113,7 +127,11 @@ def run_evaluation() -> dict[str, Any]:
     }
     metric_means = {}
     for label, possible_columns in metric_columns.items():
-        column = next((name for name in possible_columns if name in scored.columns), None)
+        # Ragas may suffix columns with metric params, e.g. "factual_correctness(mode=recall)".
+        column = next(
+            (col for name in possible_columns for col in scored.columns if col == name or col.startswith(f"{name}(")),
+            None,
+        )
         if column and not scored[column].dropna().empty:
             metric_means[label] = round(float(scored[column].dropna().mean()), 4)
 

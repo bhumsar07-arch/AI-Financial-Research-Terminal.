@@ -12,7 +12,7 @@ The app services run with `npm` and `venv`. Qdrant can run locally with Docker C
 1. **Node.js**: Version 18.x or 20.x LTS installed (`node -v`, `npm -v`).
 2. **Python**: Version 3.10 or 3.11 installed (`python --version`).
 3. **PostgreSQL**: Version 15 or newer for relational application data. No vector extension is required.
-4. **Qdrant**: Run the local service with `docker compose up -d qdrant` from the repository root, or configure Qdrant Cloud.
+4. **Qdrant**: Nothing to install locally. With `QDRANT_URL` left empty, `qdrant-client` runs Qdrant embedded and stores vectors in `rag-service/data/qdrant/`. Only one process can open that folder at a time, so stop the RAG API before running the evaluation runner. For production, set `QDRANT_URL` and `QDRANT_API_KEY` to a Qdrant Cloud cluster.
 
 ### 2.2 Database Initialization
 1. Open PostgreSQL CLI (`psql`) or pgAdmin:

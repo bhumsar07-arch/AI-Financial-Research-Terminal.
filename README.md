@@ -156,7 +156,7 @@ Financial_terminal/
    \c financial_terminal;
    ```
 
-   Start the local Qdrant service from the repository root with `docker compose up -d qdrant`, or set `QDRANT_URL` and `QDRANT_API_KEY` for Qdrant Cloud.
+   Qdrant runs embedded by default (no Docker or server): leave `QDRANT_URL` empty and vectors are stored in `rag-service/data/qdrant/`. Set `QDRANT_URL` and `QDRANT_API_KEY` to use Qdrant Cloud instead.
 
 2. **Express Backend**:
    ```bash

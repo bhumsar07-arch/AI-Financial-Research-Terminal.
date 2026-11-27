@@ -32,7 +32,13 @@ _vector_store: QdrantVectorStore | None = None
 def get_qdrant_client() -> QdrantClient:
     global _client
     if _client is None:
-        _client = QdrantClient(url=settings.qdrant_url, api_key=settings.qdrant_api_key)
+        if settings.qdrant_url:
+            _client = QdrantClient(url=settings.qdrant_url, api_key=settings.qdrant_api_key)
+        else:
+            # Embedded mode: vectors persist in a local folder. Only one process can
+            # open this folder at a time, so stop the API server before running the
+            # evaluation runner (and vice versa).
+            _client = QdrantClient(path=settings.qdrant_path)
     return _client
 
 
